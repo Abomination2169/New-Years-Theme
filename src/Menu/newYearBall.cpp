@@ -137,15 +137,17 @@ namespace NewYears::ball {
         float t = Time::get_realtimeSinceStartup();
         if (t < nextFrame) return;
         nextFrame = t + 0.2f;
-        const Color palette[6] = {Color(1,.25f,.35f,1),Color(.25f,.7f,1,1),Color(.8f,.3f,1,1),Color(.25f,1,.5f,1),Color(1,.8f,.25f,1),Color(1,1,1,1)};
+        const Color palette[6] = {Color(1,1,1,1),Color(.35f,.8f,1,1),Color(1,.4f,.9f,1),Color(1,1,1,1),Color(1,.85f,.35f,1),Color(.35f,1,.65f,1)};
         for (int i=0;i<frame.size();++i) {
             if (frame[i].a <= 0) continue;
             float stripe = (float(i/width)/height + .35f*float(i%width)/width)*10 - t*1.2f;
             int band = int(std::floor(stripe));
             float f = stripe - std::floor(stripe);
-            float pulse = .65f + .35f*(.5f-.5f*std::cos(f*6.283185f));
+            float pulse = .90f + .10f*(.5f-.5f*std::cos(f*6.283185f));
             auto c = palette[(band%6+6)%6];
-            frame[i] = Color(c.r*pulse,c.g*pulse,c.b*pulse,source[i].a);
+            float glint = std::pow(std::max(0.0f,std::sin(t*2.8f + float(i%width)*.13f + float(i/width)*.19f)), 8.0f);
+            float white = .25f + .75f*glint;
+            frame[i] = Color((c.r+(1-c.r)*white)*pulse,(c.g+(1-c.g)*white)*pulse,(c.b+(1-c.b)*white)*pulse,std::min(1.0f,source[i].a*1.8f));
         }
         mask->SetPixels(frame,0);
         mask->Apply(false,false);
