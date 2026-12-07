@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - main
+      - experimental/results-ball-lighting-v2
     tags:
       - "v*"
   pull_request:
@@ -138,6 +139,7 @@ jobs:
         with:
           name: New-Years-QMOD
           path: New-Years-Theme.qmod
+          retention-days: 7
           if-no-files-found: error
 
   release:
