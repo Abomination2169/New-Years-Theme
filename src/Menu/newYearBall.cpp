@@ -138,10 +138,12 @@ namespace NewYears::ball {
             pixels[i] = Color(1,1,1,bulb ? c.a : 0.0f);
             if (bulb) ++lit;
         }
-        bulbBase = copy->GetPixels(0);
         bulbFrame = pixels;
         copy->SetPixels(pixels,0);
         copy->Apply(false,false);
+        // A separate snapshot of the filtered bulb alpha is essential:
+        // unselected transparent globe pixels must never be illuminated.
+        bulbBase = copy->GetPixels(0);
         auto shader = Shader::Find("Sprites/Default");
         if (!shader) { StopResultsLight(); return; }
         auto quad = GameObject::CreatePrimitive(PrimitiveType::Quad);
