@@ -158,7 +158,7 @@ namespace {
 
 
 static modloader::ModInfo modInfo{MOD_ID, VERSION, 0};
-namespace NewYears::ball { void Create(); void Destroy(); }
+namespace NewYears::ball { void Create(); void Destroy(); void StartGlitter(); void StopGlitter(); }
 static bool confettiNeedsPreviewRestore = false;
 static bool ballNeedsPreviewRestore = false;
 static void RestorePreviewDecor() {
@@ -294,12 +294,15 @@ MAKE_HOOK_MATCH(NewYearsResultsActivate, &ResultsViewController::DidActivate, vo
     ResultsViewController* self, bool firstActivation, bool addedToHierarchy, bool screenSystemEnabling) {
     NewYearsResultsActivate(self, firstActivation, addedToHierarchy, screenSystemEnabling);
     auto* completed = self ? self->__cordl_internal_get__levelCompletionResults() : nullptr;
+    if (completed && completed->__cordl_internal_get_rank().value__ >= 5) NewYears::ball::StartGlitter();
+    else NewYears::ball::StopGlitter();
     if (completed && completed->__cordl_internal_get_rank().value__ >= 5 &&
         getModConfig().EnableFireworks.GetValue()) StartCelebration();
     else StopCelebration();
 }
 MAKE_HOOK_MATCH(NewYearsResultsDeactivate, &ResultsViewController::DidDeactivate, void,
     ResultsViewController* self, bool removedFromHierarchy, bool screenSystemDisabling) {
+    NewYears::ball::StopGlitter();
     StopCelebration();
     NewYearsResultsDeactivate(self, removedFromHierarchy, screenSystemDisabling);
 }
