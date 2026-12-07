@@ -82,9 +82,9 @@ namespace NewYears::ball {
     static int width = 0, height = 0;
     static float nextFrame = 0;
     void StopGlitter() {
-        if (overlay) GameObject::Destroy(overlay.ptr());
+        if (overlay) { overlay->SetActive(false); GameObject::Destroy(overlay.ptr()); }
         overlay = nullptr;
-        if (mask) GameObject::Destroy(mask.ptr());
+        // Texture remains owned by Unity until the deferred renderer destruction completes.
         mask = nullptr;
         source = nullptr;
         frame = nullptr;
@@ -133,10 +133,10 @@ namespace NewYears::ball {
         q->AddComponent<NewYears::BallGlitterDriver*>();
     }
     void TickGlitter() {
-        if (!overlay || !mask || !frame || !source) return;
+        if (!root || !overlay || !mask || !frame || !source) return;
         float t = Time::get_realtimeSinceStartup();
         if (t < nextFrame) return;
-        nextFrame = t + 0.2f;
+        nextFrame = t + 0.35f;
         const Color palette[6] = {Color(1,1,1,1),Color(.35f,.8f,1,1),Color(1,.4f,.9f,1),Color(1,1,1,1),Color(1,.85f,.35f,1),Color(.35f,1,.65f,1)};
         for (int i=0;i<frame.size();++i) {
             if (frame[i].a <= 0) continue;
@@ -145,9 +145,8 @@ namespace NewYears::ball {
             float f = stripe - std::floor(stripe);
             float pulse = .90f + .10f*(.5f-.5f*std::cos(f*6.283185f));
             auto c = palette[(band%6+6)%6];
-            float glint = std::pow(std::max(0.0f,std::sin(t*2.8f + float(i%width)*.13f + float(i/width)*.19f)), 8.0f);
-            float white = .25f + .75f*glint;
-            frame[i] = Color((c.r+(1-c.r)*white)*pulse,(c.g+(1-c.g)*white)*pulse,(c.b+(1-c.b)*white)*pulse,std::min(1.0f,source[i].a*1.8f));
+            float brightness = .82f + .18f*(.5f-.5f*std::cos(f*6.283185f));
+            frame[i] = Color(1,1,1,std::min(1.0f,source[i].a*2.5f)*brightness);
         }
         mask->SetPixels(frame,0);
         mask->Apply(false,false);
