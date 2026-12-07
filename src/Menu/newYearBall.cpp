@@ -17,7 +17,6 @@
 #include "custom-types/shared/macros.hpp"
 #include <cmath>
 #include <algorithm>
-#include <vector>
 
 using namespace UnityEngine;
 
@@ -28,8 +27,6 @@ DEFINE_TYPE(NewYears, BallGlitterDriver);
 
 namespace NewYears::ball {
     static SafePtrUnity<GameObject> root;
-    void StartGlitter();
-    static SafePtrUnity<Texture2D> bulbTexture;
 
     void Create() {
         if (root) return;
@@ -72,82 +69,19 @@ namespace NewYears::ball {
         material->SetTexture(StringW("_MainTex"), texture);
         material->SetColor(StringW("_Color"), Color(1, 1, 1, 1));
         root = quad;
-        bulbTexture = texture;
-        StartGlitter();
         INFO("New Year's: transparent PNG ball billboard created");
     }
 
-    static SafePtrUnity<GameObject> glitterHost;
-    static ArrayW<Color> originalPixels;
-    static ArrayW<Color> animatedPixels;
-    static std::vector<int> bulbs;
-    static int texWidth = 0;
-    static float nextFrame = 0;
-
-    void StopGlitter() {
-        if (bulbTexture && originalPixels) {
-            bulbTexture->SetPixels(originalPixels, 0);
-            bulbTexture->Apply(false, false);
-        }
-        originalPixels = nullptr;
-        animatedPixels = nullptr;
-        bulbs.clear();
-        if (glitterHost) GameObject::Destroy(glitterHost.ptr());
-        glitterHost = nullptr;
-    }
-
-    void StartGlitter() {
-        if (glitterHost) return;
-        if (!root) { Create(); return; }
-        if (!bulbTexture || !bulbTexture->get_isReadable()) {
-            WARNING("New Years: bulb texture is not CPU readable");
-            return;
-        }
-        texWidth = bulbTexture->get_width();
-        originalPixels = bulbTexture->GetPixels(0);
-        animatedPixels = ArrayW<Color>(originalPixels.size());
-        bulbs.clear();
-        for (int i=0; i<originalPixels.size(); ++i) {
-            const auto c = originalPixels[i];
-            animatedPixels[i] = c;
-            const float lo = std::min(c.r,std::min(c.g,c.b));
-            const float hi = std::max(c.r,std::max(c.g,c.b));
-            if (c.a > 0.65f && lo > 0.48f && hi-lo < 0.24f) bulbs.push_back(i);
-        }
-        nextFrame = 0;
-        glitterHost = GameObject::New_ctor("NewYearsBulbStripeDriver");
-        glitterHost->transform->SetParent(root->transform, false);
-        glitterHost->AddComponent<NewYears::BallGlitterDriver*>();
-    }
-
-    void TickGlitter() {
-        if (!glitterHost || !root || !bulbTexture || !animatedPixels || texWidth <= 0) return;
-        const float t = Time::get_realtimeSinceStartup();
-        if (t < nextFrame) return;
-        nextFrame = t + 0.12f;
-        const Color palette[6] = {Color(1,0.2f,0.3f,1),Color(0.2f,0.65f,1,1),Color(0.8f,0.25f,1,1),Color(0.2f,1,0.45f,1),Color(1,0.8f,0.2f,1),Color(1,1,1,1)};
-        const float height = float(bulbTexture->get_height());
-        for (int i : bulbs) {
-            const float x = float(i % texWidth)/texWidth;
-            const float y = float(i / texWidth)/height;
-            const float stripe = (y + 0.35f*x)*10.0f - t*1.6f;
-            const int band = int(std::floor(stripe));
-            const float f = stripe - std::floor(stripe);
-            const float intensity = 0.35f + 0.65f * (0.5f - 0.5f*std::cos(f*6.283185f));
-            const auto p = palette[(band%6+6)%6];
-            const auto c = originalPixels[i];
-            animatedPixels[i] = Color(p.r*intensity,p.g*intensity,p.b*intensity,c.a);
-        }
-        bulbTexture->SetPixels(animatedPixels,0);
-        bulbTexture->Apply(false,false);
-    }
+    // Keep the original billboard independent of experimental lighting.
+    void StopGlitter() {}
+    void StartGlitter() {}
+    void TickGlitter() {}
 
     void Destroy() {
         StopGlitter();
         if (root) {
             GameObject::Destroy(root.ptr());
             root = nullptr;
-            bulbTexture = nullptr;
         }
     }
 }
