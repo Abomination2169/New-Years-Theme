@@ -239,6 +239,9 @@ MAKE_HOOK_MATCH(NewYearsMenuActivate, &MainMenuViewController::DidActivate,
     confettiNeedsPreviewRestore = false;
     ballNeedsPreviewRestore = false;
     menuDecorApplied = true;
+    // Temporary visual preview: main menu only; gameplay and results cleanup remain intact.
+    if (UnityEngine::SceneManagement::SceneManager::GetActiveScene().name != "GameCore")
+        NewYears::ball::StartResultsLight();
 }
 
 namespace {
