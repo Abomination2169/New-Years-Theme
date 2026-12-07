@@ -146,9 +146,11 @@ namespace NewYears::ball {
     void TickResultsLight() {
         if (!root || !resultsLight || !resultsMaterial) return;
         float t = Time::get_realtimeSinceStartup() - pulseStart;
-        // Localized, smooth one-Hz pulse with a short brilliant white peak.
+        // Localized white pulse with a faster glitter accent; no environment flashing.
         float wave = .5f + .5f*std::cos(t*6.283185f);
-        float alpha = .08f + .92f*wave*wave;
+        // Pair the slow white swell with brief, localized glitter peaks.
+        float flicker = .5f + .5f*std::cos(t*6.283185f*2.5f);
+        float alpha = std::min(1.0f, .08f + .55f*wave*wave + .92f*flicker*flicker*flicker);
         resultsMaterial->SetColor(StringW("_Color"),Color(1,1,1,alpha));
     }
 
