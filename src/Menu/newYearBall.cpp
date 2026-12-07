@@ -73,7 +73,7 @@ namespace NewYears::ball {
     }
 
     static SafePtrUnity<GameObject> glitterHost;
-    static SafePtrUnity<GameObject> stars[12][2];
+    static SafePtrUnity<GameObject> stars[48][2];
     static SafePtrUnity<Material> starMaterial;
 
     void StopGlitter() {
@@ -93,15 +93,16 @@ namespace NewYears::ball {
         glitterHost = GameObject::New_ctor("NewYearsBallGlitter");
         glitterHost->transform->SetParent(root->transform, false);
         starMaterial = Material::New_ctor(shader);
+        starMaterial->set_renderQueue(3100);
         starMaterial->SetColor(StringW("_Color"), Color(1.0f, 0.95f, 0.78f, 1.0f));
-        for (int i = 0; i < 12; ++i) {
+        for (int i = 0; i < 48; ++i) {
             const float angle = i * 2.399963f;
-            const float radius = 0.12f * std::sqrt((i + 0.5f) / 12.0f);
+            const float radius = 0.17f * std::sqrt((i + 0.5f) / 48.0f);
             for (int j = 0; j < 2; ++j) {
                 auto q = GameObject::CreatePrimitive(PrimitiveType::Quad);
                 if (!q) continue;
                 q->transform->SetParent(glitterHost->transform, false);
-                q->transform->localPosition = Vector3(radius * std::cos(angle), radius * std::sin(angle) + 0.10f, -0.025f);
+                q->transform->localPosition = Vector3(radius * std::cos(angle), radius * std::sin(angle) + 0.10f, -0.12f);
                 auto renderer = q->GetComponent<MeshRenderer*>();
                 if (renderer) renderer->set_sharedMaterial(starMaterial.ptr());
                 stars[i][j] = q;
@@ -114,11 +115,11 @@ namespace NewYears::ball {
     void TickGlitter() {
         if (!glitterHost || !root) return;
         const float t = Time::get_realtimeSinceStartup();
-        for (int i = 0; i < 12; ++i) {
+        for (int i = 0; i < 48; ++i) {
             float wave = std::max(0.0f, std::sin(t * (2.1f + i * 0.13f) + i * 2.4f));
-            float size = 0.001f + 0.018f * wave * wave * wave * wave;
-            if (stars[i][0]) stars[i][0]->transform->localScale = Vector3(size, size * 0.16f, 1);
-            if (stars[i][1]) stars[i][1]->transform->localScale = Vector3(size * 0.16f, size, 1);
+            float size = 0.009f + 0.052f * wave * wave;
+            if (stars[i][0]) stars[i][0]->transform->localScale = Vector3(size, size * 0.22f, 1);
+            if (stars[i][1]) stars[i][1]->transform->localScale = Vector3(size * 0.22f, size, 1);
         }
     }
 
