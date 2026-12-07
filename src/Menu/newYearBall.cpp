@@ -73,54 +73,40 @@ namespace NewYears::ball {
     }
 
     static SafePtrUnity<GameObject> glitterHost;
-    static SafePtrUnity<GameObject> stars[48][2];
-    static SafePtrUnity<Material> starMaterial;
+    static SafePtrUnity<Material> ballLighting;
+    static float celebrationStart = 0.0f;
 
     void StopGlitter() {
+        if (ballLighting) ballLighting->SetColor(StringW("_Color"), Color(1, 1, 1, 1));
+        ballLighting = nullptr;
         if (glitterHost) GameObject::Destroy(glitterHost.ptr());
         glitterHost = nullptr;
-        for (auto& pair : stars) for (auto& star : pair) star = nullptr;
-        if (starMaterial) GameObject::Destroy(starMaterial.ptr());
-        starMaterial = nullptr;
     }
 
     void StartGlitter() {
         if (glitterHost) return;
         Create();
         if (!root) return;
-        auto shader = Shader::Find("Sprites/Default");
-        if (!shader) return;
-        glitterHost = GameObject::New_ctor("NewYearsBallGlitter");
+        auto renderer = root->GetComponent<MeshRenderer*>();
+        if (!renderer) return;
+        ballLighting = renderer->get_material();
+        if (!ballLighting) return;
+        celebrationStart = Time::get_realtimeSinceStartup();
+        glitterHost = GameObject::New_ctor("NewYearsBallLightingDriver");
         glitterHost->transform->SetParent(root->transform, false);
-        starMaterial = Material::New_ctor(shader);
-        starMaterial->set_renderQueue(3100);
-        starMaterial->SetColor(StringW("_Color"), Color(1.0f, 0.95f, 0.78f, 1.0f));
-        for (int i = 0; i < 48; ++i) {
-            const float angle = i * 2.399963f;
-            const float radius = 0.17f * std::sqrt((i + 0.5f) / 48.0f);
-            for (int j = 0; j < 2; ++j) {
-                auto q = GameObject::CreatePrimitive(PrimitiveType::Quad);
-                if (!q) continue;
-                q->transform->SetParent(glitterHost->transform, false);
-                q->transform->localPosition = Vector3(radius * std::cos(angle), radius * std::sin(angle) + 0.10f, -0.12f);
-                auto renderer = q->GetComponent<MeshRenderer*>();
-                if (renderer) renderer->set_sharedMaterial(starMaterial.ptr());
-                stars[i][j] = q;
-                q->transform->localScale = Vector3(0.001f, 0.001f, 1);
-            }
-        }
         glitterHost->AddComponent<NewYears::BallGlitterDriver*>();
     }
 
     void TickGlitter() {
-        if (!glitterHost || !root) return;
-        const float t = Time::get_realtimeSinceStartup();
-        for (int i = 0; i < 48; ++i) {
-            float wave = std::max(0.0f, std::sin(t * (2.1f + i * 0.13f) + i * 2.4f));
-            float size = 0.009f + 0.052f * wave * wave;
-            if (stars[i][0]) stars[i][0]->transform->localScale = Vector3(size, size * 0.22f, 1);
-            if (stars[i][1]) stars[i][1]->transform->localScale = Vector3(size * 0.22f, size, 1);
-        }
+        if (!glitterHost || !root || !ballLighting) return;
+        const float t = Time::get_realtimeSinceStartup() - celebrationStart;
+        const float phase = t * 0.85f;
+        const float shimmer = 0.88f + 0.12f * std::sin(t * 3.1f);
+        const float white = 0.25f + 0.25f * (0.5f + 0.5f * std::sin(t * 0.63f));
+        auto channel = [&](float offset) {
+            return shimmer * (white + (1.0f - white) * (0.5f + 0.5f * std::cos(phase + offset)));
+        };
+        ballLighting->SetColor(StringW("_Color"), Color(channel(0), channel(2.094395f), channel(4.188790f), 1));
     }
 
     void Destroy() {
