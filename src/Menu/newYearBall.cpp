@@ -10,6 +10,7 @@
 #include "UnityEngine/Shader.hpp"
 #include "UnityEngine/Texture2D.hpp"
 #include "UnityEngine/Color.hpp"
+#include "UnityEngine/Collider.hpp"
 #include "UnityEngine/Vector3.hpp"
 #include "UnityEngine/Quaternion.hpp"
 
@@ -17,6 +18,20 @@ using namespace UnityEngine;
 
 namespace NewYears::ball {
     static SafePtrUnity<GameObject> root;
+    static SafePtrUnity<GameObject> resultsLight;
+    static SafePtrUnity<Material> resultsMaterial;
+
+    void StopResultsLight() {
+        if (resultsLight) {
+            resultsLight->SetActive(false);
+            GameObject::Destroy(resultsLight.ptr());
+            resultsLight = nullptr;
+        }
+        if (resultsMaterial) {
+            GameObject::Destroy(resultsMaterial.ptr());
+            resultsMaterial = nullptr;
+        }
+    }
 
     void Create() {
         if (root) return;
@@ -62,7 +77,43 @@ namespace NewYears::ball {
         INFO("New Year's: transparent PNG ball billboard created");
     }
 
+    // First test: static, localized highlight using the original alpha silhouette.
+    // No texture writes, animation callbacks, or changes to the base renderer.
+    void StartResultsLight() {
+        if (resultsLight || !root) return;
+        auto* baseRenderer = root->GetComponent<MeshRenderer*>();
+        if (!baseRenderer) return;
+        auto* baseMaterial = baseRenderer->get_sharedMaterial();
+        if (!baseMaterial) return;
+        auto* texture = baseMaterial->GetTexture(StringW("_MainTex"));
+        auto* shader = Shader::Find("Sprites/Default");
+        if (!texture || !shader) return;
+        auto* quad = GameObject::CreatePrimitive(PrimitiveType::Quad);
+        if (!quad) return;
+        quad->SetActive(false);
+        quad->name = "NewYearsResultsBallLight";
+        auto* collider = quad->GetComponent<Collider*>();
+        if (collider) { collider->set_enabled(false); GameObject::Destroy(collider); }
+        auto* renderer = quad->GetComponent<MeshRenderer*>();
+        if (!renderer) { GameObject::Destroy(quad); return; }
+        auto* material = renderer->get_material();
+        if (!material) { GameObject::Destroy(quad); return; }
+        const auto p = root->transform->position;
+        quad->transform->position = Vector3(p.x, p.y, p.z - 0.025f);
+        quad->transform->rotation = root->transform->rotation;
+        quad->transform->localScale = root->transform->localScale;
+        material->set_shader(shader);
+        material->SetTexture(StringW("_MainTex"), texture);
+        material->SetColor(StringW("_Color"), Color(2.5f, 2.5f, 2.5f, 0.8f));
+        material->set_renderQueue(3100);
+        resultsMaterial = material;
+        resultsLight = quad;
+        quad->SetActive(true);
+        INFO("New Year's: static results ball highlight active");
+    }
+
     void Destroy() {
+        StopResultsLight();
         if (root) {
             GameObject::Destroy(root.ptr());
             root = nullptr;
