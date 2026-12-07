@@ -158,7 +158,7 @@ namespace {
 
 
 static modloader::ModInfo modInfo{MOD_ID, VERSION, 0};
-namespace NewYears::ball { void Create(); void Destroy(); void StartGlitter(); void StopGlitter(); }
+namespace NewYears::ball { void Create(); void Destroy(); }
 static bool confettiNeedsPreviewRestore = false;
 static bool ballNeedsPreviewRestore = false;
 static bool menuDecorApplied = false;
