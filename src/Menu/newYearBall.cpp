@@ -9,6 +9,7 @@
 #include "UnityEngine/Material.hpp"
 #include "UnityEngine/Shader.hpp"
 #include "UnityEngine/Texture2D.hpp"
+#include "UnityEngine/TextureFormat.hpp"
 #include "UnityEngine/Color.hpp"
 #include "UnityEngine/Collider.hpp"
 #include "UnityEngine/Time.hpp"
@@ -163,7 +164,7 @@ namespace NewYears::ball {
         quad->AddComponent<NewYears::ResultsBallPulse*>();
         quad->SetActive(true);
         // Recreate the supplied golden four-point glint with a transparent procedural texture.
-        auto glint=Texture2D::New_ctor(64,64);
+        auto glint=Texture2D::New_ctor(64,64,TextureFormat::RGBA32,false);
         if(glint) {
             twinkleTexture=glint;
             auto pix=glint->GetPixels(0);
@@ -172,13 +173,15 @@ namespace NewYears::ball {
                 float ray=std::max(0.f,1.f-u-v)*std::exp(-18.f*std::min(u,v));
                 float core=std::exp(-80.f*(u*u+v*v));
                 float halo=.20f*std::exp(-7.f*(u*u+v*v));
-                pix[y*64+x]=Color(1,.84f+.16f*core,.38f+.62f*core,std::min(1.f,ray+core+halo));
+                float edge=std::max(0.f,1.f-std::max(u,v));
+                pix[y*64+x]=Color(1,.84f+.16f*core,.38f+.62f*core,std::min(1.f,ray+core+halo)*std::min(1.f,edge*8.f));
             }
             glint->SetPixels(pix,0); glint->Apply(false,false);
             for(int i=0;i<8;++i) {
                 auto q=GameObject::CreatePrimitive(PrimitiveType::Quad);
                 if(!q) continue;
                 twinkles[i]=q;
+                q->SetActive(false);
                 q->name="NewYearsCrystalTwinkle";
                 auto col=q->GetComponent<Collider*>();
                 if(col) { col->set_enabled(false); GameObject::Destroy(col); }
@@ -194,6 +197,7 @@ namespace NewYears::ball {
                 mm->set_renderQueue(3110);
                 mm->SetTexture(StringW("_MainTex"),glint);
                 mm->SetColor(StringW("_Color"),Color(1,1,1,.08f));
+                q->SetActive(true);
             }
         }
         INFO("New Years: results white bulb mask active, {} lit pixels",lit);
