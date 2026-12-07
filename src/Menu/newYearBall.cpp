@@ -32,8 +32,13 @@ namespace NewYears::ball {
     static SafePtrUnity<Material> resultsMaterial;
     static SafePtrUnity<Texture2D> resultsMask;
     static float pulseStart = 0;
+    static float nextFrame = 0;
+    static ArrayW<Color> bulbFrame;
+    static int maskWidth = 0, maskHeight = 0;
 
     void StopResultsLight() {
+        bulbFrame = nullptr;
+        maskWidth = maskHeight = 0;
         if (resultsLight) {
             resultsLight->SetActive(false);
             GameObject::Destroy(resultsLight.ptr());
@@ -93,7 +98,7 @@ namespace NewYears::ball {
         INFO("New Year's: transparent PNG ball billboard created");
     }
 
-    // Decode a separate mask once; animate only material opacity, never pixel arrays.
+    // Independent white bulb mask, with the earlier traveling stripe pattern.
     void StartResultsLight() {
         if (resultsLight) return;
         if (!root) Create();
@@ -105,6 +110,9 @@ namespace NewYears::ball {
         if (!copy->get_isReadable()) { StopResultsLight(); return; }
         auto pixels = copy->GetPixels(0);
         if (!pixels) { StopResultsLight(); return; }
+        maskWidth = copy->get_width();
+        maskHeight = copy->get_height();
+        if (maskWidth <= 0 || maskHeight <= 0) { StopResultsLight(); return; }
         int lit = 0;
         for (int i=0; i<pixels.size(); ++i) {
             auto c = pixels[i];
@@ -114,6 +122,7 @@ namespace NewYears::ball {
             pixels[i] = Color(1,1,1,bulb ? 1.0f : 0.0f);
             if (bulb) ++lit;
         }
+        bulbFrame = pixels;
         copy->SetPixels(pixels,0);
         copy->Apply(false,false);
         auto shader = Shader::Find("Sprites/Default");
@@ -138,20 +147,27 @@ namespace NewYears::ball {
         material->SetTexture(StringW("_MainTex"),resultsMask.ptr());
         material->SetColor(StringW("_Color"),Color(1,1,1,1));
         pulseStart = Time::get_realtimeSinceStartup();
+        nextFrame = 0;
         quad->AddComponent<NewYears::ResultsBallPulse*>();
         quad->SetActive(true);
         INFO("New Years: results white bulb mask active, {} lit pixels",lit);
     }
 
     void TickResultsLight() {
-        if (!root || !resultsLight || !resultsMaterial) return;
+        if (!root || !resultsLight || !resultsMask || !bulbFrame || maskWidth <= 0 || maskHeight <= 0) return;
         float t = Time::get_realtimeSinceStartup() - pulseStart;
-        // Localized white pulse with a faster glitter accent; no environment flashing.
-        float wave = .5f + .5f*std::cos(t*6.283185f);
-        // Pair the slow white swell with brief, localized glitter peaks.
-        float flicker = .5f + .5f*std::cos(t*6.283185f*2.5f);
-        float alpha = std::min(1.0f, .08f + .55f*wave*wave + .92f*flicker*flicker*flicker);
-        resultsMaterial->SetColor(StringW("_Color"),Color(1,1,1,alpha));
+        if (t < nextFrame) return;
+        nextFrame = t + .2f;
+        for (int i=0; i<bulbFrame.size(); ++i) {
+            if (bulbFrame[i].a <= 0) continue;
+            // Match the earlier diagonal traveling pattern, with white instead of the color palette.
+            float stripe = (float(i/maskWidth)/maskHeight + .35f*float(i%maskWidth)/maskWidth)*10 - t*1.2f;
+            float phase = stripe - std::floor(stripe);
+            float wave = .5f - .5f*std::cos(phase*6.283185f);
+            bulbFrame[i] = Color(1,1,1,.12f + .88f*wave*wave);
+        }
+        resultsMask->SetPixels(bulbFrame,0);
+        resultsMask->Apply(false,false);
     }
 
     void Destroy() {
