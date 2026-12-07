@@ -16,6 +16,7 @@
 #include "custom-types/shared/macros.hpp"
 #include <algorithm>
 #include <cmath>
+#include <array>
 #include "UnityEngine/Vector3.hpp"
 #include "UnityEngine/Quaternion.hpp"
 
@@ -33,9 +34,22 @@ namespace NewYears::ball {
     static SafePtrUnity<Texture2D> resultsMask;
     static float nextFrame = 0;
     static ArrayW<Color> bulbFrame;
+    static SafePtrUnity<Texture2D> twinkleTexture;
+    static std::array<SafePtrUnity<GameObject>,8> twinkles{};
+    static std::array<SafePtrUnity<Material>,8> twinkleMaterials{};
+    static constexpr float tx[8]={-.18f,.05f,.19f,-.24f,-.06f,.24f,-.13f,.10f};
+    static constexpr float ty[8]={.20f,.24f,.12f,-.03f,.04f,-.09f,-.20f,-.23f};
     static int maskWidth = 0, maskHeight = 0;
 
     void StopResultsLight() {
+        for(int i=0;i<8;++i) {
+            if(twinkles[i]) { twinkles[i]->SetActive(false); GameObject::Destroy(twinkles[i].ptr()); }
+            twinkles[i]=nullptr;
+            if(twinkleMaterials[i]) GameObject::Destroy(twinkleMaterials[i].ptr());
+            twinkleMaterials[i]=nullptr;
+        }
+        if(twinkleTexture) GameObject::Destroy(twinkleTexture.ptr());
+        twinkleTexture=nullptr;
         bulbFrame = nullptr;
         maskWidth = maskHeight = 0;
         if (resultsLight) {
@@ -148,12 +162,55 @@ namespace NewYears::ball {
         nextFrame = 0;
         quad->AddComponent<NewYears::ResultsBallPulse*>();
         quad->SetActive(true);
+        // Recreate the supplied golden four-point glint with a transparent procedural texture.
+        auto glint=Texture2D::New_ctor(64,64);
+        if(glint) {
+            twinkleTexture=glint;
+            auto pix=glint->GetPixels(0);
+            for(int y=0;y<64;++y) for(int x=0;x<64;++x) {
+                float u=std::abs((x-31.5f)/31.5f),v=std::abs((y-31.5f)/31.5f);
+                float ray=std::max(0.f,1.f-u-v)*std::exp(-18.f*std::min(u,v));
+                float core=std::exp(-80.f*(u*u+v*v));
+                float halo=.20f*std::exp(-7.f*(u*u+v*v));
+                pix[y*64+x]=Color(1,.84f+.16f*core,.38f+.62f*core,std::min(1.f,ray+core+halo));
+            }
+            glint->SetPixels(pix,0); glint->Apply(false,false);
+            for(int i=0;i<8;++i) {
+                auto q=GameObject::CreatePrimitive(PrimitiveType::Quad);
+                if(!q) continue;
+                twinkles[i]=q;
+                q->name="NewYearsCrystalTwinkle";
+                auto col=q->GetComponent<Collider*>();
+                if(col) { col->set_enabled(false); GameObject::Destroy(col); }
+                q->transform->SetParent(quad->transform,false);
+                q->transform->localPosition=Vector3(tx[i],ty[i],-.02f);
+                q->transform->localScale=Vector3(.065f,.065f,1);
+                auto rr=q->GetComponent<MeshRenderer*>();
+                if(!rr) { q->SetActive(false); continue; }
+                auto mm=rr->get_material();
+                if(!mm) { q->SetActive(false); continue; }
+                twinkleMaterials[i]=mm;
+                mm->set_shader(shader);
+                mm->set_renderQueue(3110);
+                mm->SetTexture(StringW("_MainTex"),glint);
+                mm->SetColor(StringW("_Color"),Color(1,1,1,.08f));
+            }
+        }
         INFO("New Years: results white bulb mask active, {} lit pixels",lit);
     }
 
     void TickResultsLight() {
         if (!root || !resultsLight || !resultsMask || !bulbFrame || maskWidth <= 0 || maskHeight <= 0) return;
         float t = Time::get_realtimeSinceStartup();
+        for(int i=0;i<8;++i) {
+            if(!twinkles[i] || !twinkleMaterials[i]) continue;
+            float rate=1.10f+.23f*((i*5+3)%7);
+            float phase=.79f*i*i+2.13f*i;
+            float peak=std::max(0.0f,.82f*std::sin(t*rate+phase)+.18f*std::sin(t*(.37f+.06f*i)+phase*.31f));
+            peak*=peak; peak*=peak;
+            twinkleMaterials[i]->SetColor(StringW("_Color"),Color(1,1,1,.08f+.78f*peak));
+            twinkles[i]->transform->localPosition=Vector3(tx[i]+.006f*std::sin(t*(.23f+.05f*i)+phase),ty[i]+.005f*std::cos(t*(.29f+.04f*i)+phase*.7f),-.02f);
+        }
         if (t < nextFrame) return;
         nextFrame = t + .2f;
         for (int i=0; i<bulbFrame.size(); ++i) {
