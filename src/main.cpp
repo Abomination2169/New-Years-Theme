@@ -158,7 +158,7 @@ namespace {
 
 
 static modloader::ModInfo modInfo{MOD_ID, VERSION, 0};
-namespace NewYears::ball { void Create(); void Destroy(); }
+namespace NewYears::ball { void Create(); void Destroy(); void StartResultsLight(); void StopResultsLight(); }
 static bool confettiNeedsPreviewRestore = false;
 static bool ballNeedsPreviewRestore = false;
 static bool menuDecorApplied = false;
@@ -300,9 +300,14 @@ MAKE_HOOK_MATCH(NewYearsResultsActivate, &ResultsViewController::DidActivate, vo
     if (completed && completed->__cordl_internal_get_rank().value__ >= 5 &&
         getModConfig().EnableFireworks.GetValue()) StartCelebration();
     else StopCelebration();
+    if (completed && completed->__cordl_internal_get_rank().value__ >= 5 &&
+        UnityEngine::SceneManagement::SceneManager::GetActiveScene().name != "GameCore") {
+        NewYears::ball::StartResultsLight();
+    } else NewYears::ball::StopResultsLight();
 }
 MAKE_HOOK_MATCH(NewYearsResultsDeactivate, &ResultsViewController::DidDeactivate, void,
     ResultsViewController* self, bool removedFromHierarchy, bool screenSystemDisabling) {
+    NewYears::ball::StopResultsLight();
     StopCelebration();
     NewYearsResultsDeactivate(self, removedFromHierarchy, screenSystemDisabling);
     if (UnityEngine::SceneManagement::SceneManager::GetActiveScene().name != "GameCore" && getModConfig().EnableFireworks.GetValue()) {
