@@ -17,6 +17,7 @@
 #include "custom-types/shared/macros.hpp"
 #include <cmath>
 #include <algorithm>
+#include <vector>
 
 using namespace UnityEngine;
 
@@ -27,6 +28,8 @@ DEFINE_TYPE(NewYears, BallGlitterDriver);
 
 namespace NewYears::ball {
     static SafePtrUnity<GameObject> root;
+    void StartGlitter();
+    static SafePtrUnity<Texture2D> bulbTexture;
 
     void Create() {
         if (root) return;
@@ -69,66 +72,74 @@ namespace NewYears::ball {
         material->SetTexture(StringW("_MainTex"), texture);
         material->SetColor(StringW("_Color"), Color(1, 1, 1, 1));
         root = quad;
+        bulbTexture = texture;
+        StartGlitter();
         INFO("New Year's: transparent PNG ball billboard created");
     }
 
     static SafePtrUnity<GameObject> glitterHost;
-    static SafePtrUnity<GameObject> stars[64][2];
-    static SafePtrUnity<Material> starMaterial[8];
-    static SafePtrUnity<Material> ballLighting;
+    static ArrayW<Color> originalPixels;
+    static ArrayW<Color> animatedPixels;
+    static std::vector<int> bulbs;
+    static int texWidth = 0;
+    static float nextFrame = 0;
 
     void StopGlitter() {
+        if (bulbTexture && originalPixels) {
+            bulbTexture->SetPixels(originalPixels, 0);
+            bulbTexture->Apply(false, false);
+        }
+        originalPixels = nullptr;
+        animatedPixels = nullptr;
+        bulbs.clear();
         if (glitterHost) GameObject::Destroy(glitterHost.ptr());
         glitterHost = nullptr;
-        for (auto& pair : stars) for (auto& star : pair) star = nullptr;
-        for (auto& m : starMaterial) { if (m) GameObject::Destroy(m.ptr()); m = nullptr; }
-        if (ballLighting) ballLighting->SetColor(StringW("_Color"), Color(1,1,1,1));
-        ballLighting = nullptr;
     }
 
     void StartGlitter() {
         if (glitterHost) return;
-        Create();
-        if (!root) return;
-        auto shader = Shader::Find("Sprites/Default");
-        if (!shader) return;
-        glitterHost = GameObject::New_ctor("NewYearsBallGlitter");
+        if (!root) { Create(); return; }
+        if (!bulbTexture || !bulbTexture->get_isReadable()) {
+            WARNING("New Years: bulb texture is not CPU readable");
+            return;
+        }
+        texWidth = bulbTexture->get_width();
+        originalPixels = bulbTexture->GetPixels(0);
+        animatedPixels = ArrayW<Color>(originalPixels.size());
+        bulbs.clear();
+        for (int i=0; i<originalPixels.size(); ++i) {
+            const auto c = originalPixels[i];
+            animatedPixels[i] = c;
+            const float lo = std::min(c.r,std::min(c.g,c.b));
+            const float hi = std::max(c.r,std::max(c.g,c.b));
+            if (c.a > 0.65f && lo > 0.48f && hi-lo < 0.24f) bulbs.push_back(i);
+        }
+        nextFrame = 0;
+        glitterHost = GameObject::New_ctor("NewYearsBulbStripeDriver");
         glitterHost->transform->SetParent(root->transform, false);
-        auto ballRenderer = root->GetComponent<MeshRenderer*>();
-        if (ballRenderer) ballLighting = ballRenderer->get_material();
-        if (ballLighting) ballLighting->SetColor(StringW("_Color"), Color(2.5f,2.5f,2.5f,1));
-        const Color palette[8] = {Color(1,0.25f,0.4f,1),Color(0.25f,0.7f,1,1),Color(0.8f,0.35f,1,1),Color(0.3f,1,0.6f,1),Color(1,0.8f,0.25f,1),Color(1,1,1,1),Color(0.3f,1,1,1),Color(1,0.45f,0.8f,1)};
-        for (int k=0;k<8;++k) {
-            starMaterial[k] = Material::New_ctor(shader);
-            starMaterial[k]->set_renderQueue(3100);
-            starMaterial[k]->SetColor(StringW("_Color"), palette[k]);
-        }
-        for (int i = 0; i < 64; ++i) {
-            const float angle = i * 2.399963f;
-            const float radius = 0.32f * std::sqrt((i + 0.5f) / 64.0f);
-            for (int j = 0; j < 2; ++j) {
-                auto q = GameObject::CreatePrimitive(PrimitiveType::Quad);
-                if (!q) continue;
-                q->transform->SetParent(glitterHost->transform, false);
-                q->transform->localPosition = Vector3(radius * std::cos(angle), radius * std::sin(angle), -0.12f);
-                auto renderer = q->GetComponent<MeshRenderer*>();
-                if (renderer) renderer->set_sharedMaterial(starMaterial[i % 8].ptr());
-                stars[i][j] = q;
-                q->transform->localScale = Vector3(0.001f, 0.001f, 1);
-            }
-        }
         glitterHost->AddComponent<NewYears::BallGlitterDriver*>();
     }
 
     void TickGlitter() {
-        if (!glitterHost || !root) return;
+        if (!glitterHost || !root || !bulbTexture || !animatedPixels || texWidth <= 0) return;
         const float t = Time::get_realtimeSinceStartup();
-        for (int i = 0; i < 64; ++i) {
-            float wave = std::max(0.0f, std::sin(t * (2.1f + i * 0.13f) + i * 2.4f));
-            float size = 0.004f + 0.045f * wave * wave;
-            if (stars[i][0]) stars[i][0]->transform->localScale = Vector3(size, size * 0.22f, 1);
-            if (stars[i][1]) stars[i][1]->transform->localScale = Vector3(size * 0.22f, size, 1);
+        if (t < nextFrame) return;
+        nextFrame = t + 0.12f;
+        const Color palette[6] = {Color(1,0.2f,0.3f,1),Color(0.2f,0.65f,1,1),Color(0.8f,0.25f,1,1),Color(0.2f,1,0.45f,1),Color(1,0.8f,0.2f,1),Color(1,1,1,1)};
+        const float height = float(bulbTexture->get_height());
+        for (int i : bulbs) {
+            const float x = float(i % texWidth)/texWidth;
+            const float y = float(i / texWidth)/height;
+            const float stripe = (y + 0.35f*x)*10.0f - t*1.6f;
+            const int band = int(std::floor(stripe));
+            const float f = stripe - std::floor(stripe);
+            const float intensity = 0.35f + 0.65f * (0.5f - 0.5f*std::cos(f*6.283185f));
+            const auto p = palette[(band%6+6)%6];
+            const auto c = originalPixels[i];
+            animatedPixels[i] = Color(p.r*intensity,p.g*intensity,p.b*intensity,c.a);
         }
+        bulbTexture->SetPixels(animatedPixels,0);
+        bulbTexture->Apply(false,false);
     }
 
     void Destroy() {
@@ -136,6 +147,7 @@ namespace NewYears::ball {
         if (root) {
             GameObject::Destroy(root.ptr());
             root = nullptr;
+            bulbTexture = nullptr;
         }
     }
 }
