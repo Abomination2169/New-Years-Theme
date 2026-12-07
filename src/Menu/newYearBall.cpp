@@ -27,6 +27,7 @@ DEFINE_TYPE(NewYears, BallGlitterDriver);
 
 namespace NewYears::ball {
     static SafePtrUnity<GameObject> root;
+    void StartGlitter();
 
     void Create() {
         if (root) return;
@@ -70,12 +71,85 @@ namespace NewYears::ball {
         material->SetColor(StringW("_Color"), Color(1, 1, 1, 1));
         root = quad;
         INFO("New Year's: transparent PNG ball billboard created");
+        StartGlitter();
     }
 
     // Keep the original billboard independent of experimental lighting.
-    void StopGlitter() {}
-    void StartGlitter() {}
-    void TickGlitter() {}
+    static SafePtrUnity<GameObject> overlay;
+    static SafePtrUnity<Texture2D> mask;
+    static ArrayW<Color> source;
+    static ArrayW<Color> frame;
+    static int width = 0, height = 0;
+    static float nextFrame = 0;
+    void StopGlitter() {
+        if (overlay) GameObject::Destroy(overlay.ptr());
+        overlay = nullptr;
+        if (mask) GameObject::Destroy(mask.ptr());
+        mask = nullptr;
+        source = nullptr;
+        frame = nullptr;
+    }
+    void StartGlitter() {
+        if (overlay || !root) return;
+        // Decode a separate copy; never write to the original billboard.
+        auto copy = BSML::Utilities::LoadTextureRaw(
+            static_cast<ArrayW<uint8_t>>(IncludedAssets::new_year_crystal_ball_png));
+        if (!copy || !copy->get_isReadable()) {
+            WARNING("New Years: independent bulb mask unavailable");
+            return;
+        }
+        width = copy->get_width();
+        height = copy->get_height();
+        source = copy->GetPixels(0);
+        if (!source || width <= 0 || height <= 0) return;
+        frame = copy->GetPixels(0);
+        mask = copy;
+        for (int i=0;i<frame.size();++i) {
+            auto c = source[i];
+            float lo = std::min(c.r,std::min(c.g,c.b));
+            float hi = std::max(c.r,std::max(c.g,c.b));
+            frame[i] = Color(1,1,1,(lo > 0.48f && hi-lo < 0.24f) ? c.a : 0);
+        }
+        mask->SetPixels(frame,0);
+        mask->Apply(false,false);
+        auto shader = Shader::Find("Sprites/Default");
+        if (!shader) { StopGlitter(); return; }
+        auto q = GameObject::CreatePrimitive(PrimitiveType::Quad);
+        if (!q) { StopGlitter(); return; }
+        overlay = q;
+        q->name = "NewYearsIndependentBulbMask";
+        q->transform->SetParent(root->transform,false);
+        q->transform->localPosition = Vector3(0,0,-0.12f);
+        q->transform->localScale = Vector3(1,1,1);
+        auto renderer = q->GetComponent<MeshRenderer*>();
+        if (!renderer) { StopGlitter(); return; }
+        auto mat = renderer->get_material();
+        if (!mat) { StopGlitter(); return; }
+        mat->set_shader(shader);
+        mat->set_renderQueue(3100);
+        mat->SetTexture(StringW("_MainTex"),mask.ptr());
+        mat->SetColor(StringW("_Color"),Color(1,1,1,1));
+        nextFrame = 0;
+        q->AddComponent<NewYears::BallGlitterDriver*>();
+    }
+    void TickGlitter() {
+        if (!overlay || !mask || !frame || !source) return;
+        float t = Time::get_realtimeSinceStartup();
+        if (t < nextFrame) return;
+        nextFrame = t + 0.2f;
+        const Color palette[6] = {Color(1,.25f,.35f,1),Color(.25f,.7f,1,1),Color(.8f,.3f,1,1),Color(.25f,1,.5f,1),Color(1,.8f,.25f,1),Color(1,1,1,1)};
+        for (int i=0;i<frame.size();++i) {
+            if (frame[i].a <= 0) continue;
+            float stripe = (float(i/width)/height + .35f*float(i%width)/width)*10 - t*1.2f;
+            int band = int(std::floor(stripe));
+            float f = stripe - std::floor(stripe);
+            float pulse = .65f + .35f*(.5f-.5f*std::cos(f*6.283185f));
+            auto c = palette[(band%6+6)%6];
+            frame[i] = Color(c.r*pulse,c.g*pulse,c.b*pulse,source[i].a);
+        }
+        mask->SetPixels(frame,0);
+        mask->Apply(false,false);
+    }
 
     void Destroy() {
         StopGlitter();
