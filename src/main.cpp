@@ -158,9 +158,10 @@ namespace {
 
 
 static modloader::ModInfo modInfo{MOD_ID, VERSION, 0};
-namespace NewYears::ball { void Create(); void Destroy(); }
+namespace NewYears::ball { void Create(); void Destroy(); void StartGlitter(); void StopGlitter(); }
 static bool confettiNeedsPreviewRestore = false;
 static bool ballNeedsPreviewRestore = false;
+static bool menuDecorApplied = false;
 static void RestorePreviewDecor() {
     if (UnityEngine::SceneManagement::SceneManager::GetActiveScene().name == "GameCore") return;
     if (confettiNeedsPreviewRestore) {
@@ -197,7 +198,8 @@ MAKE_HOOK_MATCH(NewYearsMenuMusicCrossfade,
 
 MAKE_HOOK_MATCH(NewYearsEnvironmentColors, &LightWithIdManager::SetColorForId,
                 void, LightWithIdManager* self, int lightId, Color color) {
-    if (UnityEngine::SceneManagement::SceneManager::GetActiveScene().name == "GameCore") {
+    if (UnityEngine::SceneManagement::SceneManager::GetActiveScene().name == "GameCore" && menuDecorApplied) {
+        menuDecorApplied = false;
         NewYears::fireworks::Destroy();
         NewYears::confetti::DestroyConfetti();
         confettiNeedsPreviewRestore = true;
@@ -236,6 +238,7 @@ MAKE_HOOK_MATCH(NewYearsMenuActivate, &MainMenuViewController::DidActivate,
         NewYears::confetti::CreateConfetti();
     confettiNeedsPreviewRestore = false;
     ballNeedsPreviewRestore = false;
+    menuDecorApplied = true;
 }
 
 namespace {
@@ -302,6 +305,10 @@ MAKE_HOOK_MATCH(NewYearsResultsDeactivate, &ResultsViewController::DidDeactivate
     ResultsViewController* self, bool removedFromHierarchy, bool screenSystemDisabling) {
     StopCelebration();
     NewYearsResultsDeactivate(self, removedFromHierarchy, screenSystemDisabling);
+    if (UnityEngine::SceneManagement::SceneManager::GetActiveScene().name != "GameCore" && getModConfig().EnableFireworks.GetValue()) {
+        NewYears::fireworks::Destroy();
+        NewYears::fireworks::Create();
+    }
 }
 
 MOD_EXTERN_FUNC void setup(CModInfo* info) noexcept {
