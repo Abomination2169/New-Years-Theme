@@ -158,7 +158,7 @@ namespace {
 
 
 static modloader::ModInfo modInfo{MOD_ID, VERSION, 0};
-namespace NewYears::ball { void Create(); void Destroy(); void StartResultsLight(); void StopResultsLight(); }
+namespace NewYears::ball { void Create(); void Destroy(); void StartGlitter(); void StopGlitter(); }
 static bool confettiNeedsPreviewRestore = false;
 static bool ballNeedsPreviewRestore = false;
 static bool menuDecorApplied = false;
@@ -239,9 +239,6 @@ MAKE_HOOK_MATCH(NewYearsMenuActivate, &MainMenuViewController::DidActivate,
     confettiNeedsPreviewRestore = false;
     ballNeedsPreviewRestore = false;
     menuDecorApplied = true;
-    // Temporary visual preview: main menu only; gameplay and results cleanup remain intact.
-    if (UnityEngine::SceneManagement::SceneManager::GetActiveScene().name != "GameCore")
-        NewYears::ball::StartResultsLight();
 }
 
 namespace {
@@ -303,14 +300,13 @@ MAKE_HOOK_MATCH(NewYearsResultsActivate, &ResultsViewController::DidActivate, vo
     if (completed && completed->__cordl_internal_get_rank().value__ >= 5 &&
         getModConfig().EnableFireworks.GetValue()) StartCelebration();
     else StopCelebration();
-    if (completed && completed->__cordl_internal_get_rank().value__ >= 5 &&
-        UnityEngine::SceneManagement::SceneManager::GetActiveScene().name != "GameCore") {
-        NewYears::ball::StartResultsLight();
-    } else NewYears::ball::StopResultsLight();
+    if (completed && completed->__cordl_internal_get_rank().value__ >= 5)
+        NewYears::ball::StartGlitter();
+    else NewYears::ball::StopGlitter();
 }
 MAKE_HOOK_MATCH(NewYearsResultsDeactivate, &ResultsViewController::DidDeactivate, void,
     ResultsViewController* self, bool removedFromHierarchy, bool screenSystemDisabling) {
-    NewYears::ball::StopResultsLight();
+    NewYears::ball::StopGlitter();
     StopCelebration();
     NewYearsResultsDeactivate(self, removedFromHierarchy, screenSystemDisabling);
     if (UnityEngine::SceneManagement::SceneManager::GetActiveScene().name != "GameCore" && getModConfig().EnableFireworks.GetValue()) {
