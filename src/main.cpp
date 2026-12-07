@@ -333,3 +333,5 @@ MOD_EXTERN_FUNC void late_load() noexcept {
     INSTALL_HOOK(PaperLogger, NewYearsResultsDeactivate);
     INFO("New Year's Theme hooks installed");
 }
+
+// Release refresh: validated S-rank globe animation.
