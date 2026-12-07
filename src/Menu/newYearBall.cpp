@@ -73,40 +73,62 @@ namespace NewYears::ball {
     }
 
     static SafePtrUnity<GameObject> glitterHost;
+    static SafePtrUnity<GameObject> stars[64][2];
+    static SafePtrUnity<Material> starMaterial[8];
     static SafePtrUnity<Material> ballLighting;
-    static float celebrationStart = 0.0f;
 
     void StopGlitter() {
-        if (ballLighting) ballLighting->SetColor(StringW("_Color"), Color(1, 1, 1, 1));
-        ballLighting = nullptr;
         if (glitterHost) GameObject::Destroy(glitterHost.ptr());
         glitterHost = nullptr;
+        for (auto& pair : stars) for (auto& star : pair) star = nullptr;
+        for (auto& m : starMaterial) { if (m) GameObject::Destroy(m.ptr()); m = nullptr; }
+        if (ballLighting) ballLighting->SetColor(StringW("_Color"), Color(1,1,1,1));
+        ballLighting = nullptr;
     }
 
     void StartGlitter() {
         if (glitterHost) return;
         Create();
         if (!root) return;
-        auto renderer = root->GetComponent<MeshRenderer*>();
-        if (!renderer) return;
-        ballLighting = renderer->get_material();
-        if (!ballLighting) return;
-        celebrationStart = Time::get_realtimeSinceStartup();
-        glitterHost = GameObject::New_ctor("NewYearsBallLightingDriver");
+        auto shader = Shader::Find("Sprites/Default");
+        if (!shader) return;
+        glitterHost = GameObject::New_ctor("NewYearsBallGlitter");
         glitterHost->transform->SetParent(root->transform, false);
+        auto ballRenderer = root->GetComponent<MeshRenderer*>();
+        if (ballRenderer) ballLighting = ballRenderer->get_material();
+        if (ballLighting) ballLighting->SetColor(StringW("_Color"), Color(2.5f,2.5f,2.5f,1));
+        const Color palette[8] = {Color(1,0.25f,0.4f,1),Color(0.25f,0.7f,1,1),Color(0.8f,0.35f,1,1),Color(0.3f,1,0.6f,1),Color(1,0.8f,0.25f,1),Color(1,1,1,1),Color(0.3f,1,1,1),Color(1,0.45f,0.8f,1)};
+        for (int k=0;k<8;++k) {
+            starMaterial[k] = Material::New_ctor(shader);
+            starMaterial[k]->set_renderQueue(3100);
+            starMaterial[k]->SetColor(StringW("_Color"), palette[k]);
+        }
+        for (int i = 0; i < 64; ++i) {
+            const float angle = i * 2.399963f;
+            const float radius = 0.32f * std::sqrt((i + 0.5f) / 64.0f);
+            for (int j = 0; j < 2; ++j) {
+                auto q = GameObject::CreatePrimitive(PrimitiveType::Quad);
+                if (!q) continue;
+                q->transform->SetParent(glitterHost->transform, false);
+                q->transform->localPosition = Vector3(radius * std::cos(angle), radius * std::sin(angle), -0.12f);
+                auto renderer = q->GetComponent<MeshRenderer*>();
+                if (renderer) renderer->set_sharedMaterial(starMaterial[i % 8].ptr());
+                stars[i][j] = q;
+                q->transform->localScale = Vector3(0.001f, 0.001f, 1);
+            }
+        }
         glitterHost->AddComponent<NewYears::BallGlitterDriver*>();
     }
 
     void TickGlitter() {
-        if (!glitterHost || !root || !ballLighting) return;
-        const float t = Time::get_realtimeSinceStartup() - celebrationStart;
-        const float phase = t * 0.85f;
-        const float shimmer = 0.88f + 0.12f * std::sin(t * 3.1f);
-        const float white = 0.25f + 0.25f * (0.5f + 0.5f * std::sin(t * 0.63f));
-        auto channel = [&](float offset) {
-            return shimmer * (white + (1.0f - white) * (0.5f + 0.5f * std::cos(phase + offset)));
-        };
-        ballLighting->SetColor(StringW("_Color"), Color(channel(0), channel(2.094395f), channel(4.188790f), 1));
+        if (!glitterHost || !root) return;
+        const float t = Time::get_realtimeSinceStartup();
+        for (int i = 0; i < 64; ++i) {
+            float wave = std::max(0.0f, std::sin(t * (2.1f + i * 0.13f) + i * 2.4f));
+            float size = 0.004f + 0.045f * wave * wave;
+            if (stars[i][0]) stars[i][0]->transform->localScale = Vector3(size, size * 0.22f, 1);
+            if (stars[i][1]) stars[i][1]->transform->localScale = Vector3(size * 0.22f, size, 1);
+        }
     }
 
     void Destroy() {
