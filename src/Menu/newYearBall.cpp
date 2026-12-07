@@ -12,8 +12,18 @@
 #include "UnityEngine/Color.hpp"
 #include "UnityEngine/Vector3.hpp"
 #include "UnityEngine/Quaternion.hpp"
+#include "UnityEngine/Time.hpp"
+#include "UnityEngine/MonoBehaviour.hpp"
+#include "custom-types/shared/macros.hpp"
+#include <cmath>
+#include <algorithm>
 
 using namespace UnityEngine;
+
+DECLARE_CLASS_CODEGEN(NewYears, BallGlitterDriver, UnityEngine::MonoBehaviour) {
+    DECLARE_INSTANCE_METHOD(void, Update);
+};
+DEFINE_TYPE(NewYears, BallGlitterDriver);
 
 namespace NewYears::ball {
     static SafePtrUnity<GameObject> root;
@@ -62,10 +72,63 @@ namespace NewYears::ball {
         INFO("New Year's: transparent PNG ball billboard created");
     }
 
+    static SafePtrUnity<GameObject> glitterHost;
+    static SafePtrUnity<GameObject> stars[12][2];
+    static SafePtrUnity<Material> starMaterial;
+
+    void StopGlitter() {
+        if (glitterHost) GameObject::Destroy(glitterHost.ptr());
+        glitterHost = nullptr;
+        for (auto& pair : stars) for (auto& star : pair) star = nullptr;
+        if (starMaterial) GameObject::Destroy(starMaterial.ptr());
+        starMaterial = nullptr;
+    }
+
+    void StartGlitter() {
+        if (glitterHost) return;
+        Create();
+        if (!root) return;
+        auto shader = Shader::Find("Sprites/Default");
+        if (!shader) return;
+        glitterHost = GameObject::New_ctor("NewYearsBallGlitter");
+        glitterHost->transform->SetParent(root->transform, false);
+        starMaterial = Material::New_ctor(shader);
+        starMaterial->SetColor(StringW("_Color"), Color(1.0f, 0.95f, 0.78f, 1.0f));
+        for (int i = 0; i < 12; ++i) {
+            const float angle = i * 2.399963f;
+            const float radius = 0.12f * std::sqrt((i + 0.5f) / 12.0f);
+            for (int j = 0; j < 2; ++j) {
+                auto q = GameObject::CreatePrimitive(PrimitiveType::Quad);
+                if (!q) continue;
+                q->transform->SetParent(glitterHost->transform, false);
+                q->transform->localPosition = Vector3(radius * std::cos(angle), radius * std::sin(angle) + 0.10f, -0.025f);
+                auto renderer = q->GetComponent<MeshRenderer*>();
+                if (renderer) renderer->set_sharedMaterial(starMaterial.ptr());
+                stars[i][j] = q;
+                q->transform->localScale = Vector3(0.001f, 0.001f, 1);
+            }
+        }
+        glitterHost->AddComponent<NewYears::BallGlitterDriver*>();
+    }
+
+    void TickGlitter() {
+        if (!glitterHost || !root) return;
+        const float t = Time::get_realtimeSinceStartup();
+        for (int i = 0; i < 12; ++i) {
+            float wave = std::max(0.0f, std::sin(t * (2.1f + i * 0.13f) + i * 2.4f));
+            float size = 0.001f + 0.018f * wave * wave * wave * wave;
+            if (stars[i][0]) stars[i][0]->transform->localScale = Vector3(size, size * 0.16f, 1);
+            if (stars[i][1]) stars[i][1]->transform->localScale = Vector3(size * 0.16f, size, 1);
+        }
+    }
+
     void Destroy() {
+        StopGlitter();
         if (root) {
             GameObject::Destroy(root.ptr());
             root = nullptr;
         }
     }
 }
+
+void NewYears::BallGlitterDriver::Update() { NewYears::ball::TickGlitter(); }
