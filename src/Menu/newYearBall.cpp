@@ -160,8 +160,9 @@ namespace NewYears::ball {
         nextFrame = t + .2f;
         for (int i=0; i<bulbFrame.size(); ++i) {
             if (bulbFrame[i].a <= 0) continue;
-            // Match the earlier diagonal traveling pattern, with white instead of the color palette.
-            float stripe = (float(i/maskWidth)/maskHeight + .35f*float(i%maskWidth)/maskWidth)*10 - t*1.2f;
+            // Sweep horizontal bands vertically, reversing smoothly at each end.
+            float sweep = 0.5f - 0.5f*std::cos(t*3.14159265f);
+            float stripe = (float(i/maskWidth)/maskHeight - sweep)*10;
             float phase = stripe - std::floor(stripe);
             float wave = .5f - .5f*std::cos(phase*6.283185f);
             bulbFrame[i] = Color(1,1,1,.12f + .88f*wave*wave);
