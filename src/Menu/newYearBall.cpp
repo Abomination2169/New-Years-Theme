@@ -35,6 +35,7 @@ namespace NewYears::ball {
     static SafePtrUnity<Texture2D> resultsMask;
     static float nextFrame = 0;
     static ArrayW<Color> bulbFrame;
+    static ArrayW<Color> bulbBase;
     static SafePtrUnity<Texture2D> twinkleTexture;
     static std::array<SafePtrUnity<GameObject>,8> twinkles{};
     static std::array<SafePtrUnity<Material>,8> twinkleMaterials{};
@@ -52,6 +53,7 @@ namespace NewYears::ball {
         if(twinkleTexture) GameObject::Destroy(twinkleTexture.ptr());
         twinkleTexture=nullptr;
         bulbFrame = nullptr;
+        bulbBase = nullptr;
         maskWidth = maskHeight = 0;
         if (resultsLight) {
             resultsLight->SetActive(false);
@@ -136,6 +138,7 @@ namespace NewYears::ball {
             pixels[i] = Color(1,1,1,bulb ? c.a : 0.0f);
             if (bulb) ++lit;
         }
+        bulbBase = copy->GetPixels(0);
         bulbFrame = pixels;
         copy->SetPixels(pixels,0);
         copy->Apply(false,false);
@@ -204,7 +207,7 @@ namespace NewYears::ball {
     }
 
     void TickResultsLight() {
-        if (!root || !resultsLight || !resultsMask || !bulbFrame || maskWidth <= 0 || maskHeight <= 0) return;
+        if (!root || !resultsLight || !resultsMask || !bulbFrame || !bulbBase || maskWidth <= 0 || maskHeight <= 0) return;
         float t = Time::get_realtimeSinceStartup();
         for(int i=0;i<8;++i) {
             if(!twinkles[i] || !twinkleMaterials[i]) continue;
@@ -217,14 +220,23 @@ namespace NewYears::ball {
         }
         if (t < nextFrame) return;
         nextFrame = t + .2f;
+        // The six original hue bands made the upward motion apparent. With
+        // monochrome white, a localized luminous crest restores that same
+        // unmistakable bottom-to-top progression without tinting the globe.
+        // One upward sweep lasts 3.2 seconds, then starts again at the bottom.
+        float sweep = std::fmod(t / 3.2f, 1.0f);
         for (int i=0; i<bulbFrame.size(); ++i) {
-            if (bulbFrame[i].a <= 0) continue;
-            // Preserve the exact spatial wave and cadence from experiment 620cb0a.
-            float stripe = (float(i/maskWidth)/maskHeight + .35f*float(i%maskWidth)/maskWidth)*10 - t*1.2f;
-            float phase = stripe - std::floor(stripe);
-            float pulse = .65f + .35f*(.5f-.5f*std::cos(phase*6.283185f));
-            // Original six-color palette replaced by brilliant neutral white only.
-            bulbFrame[i] = Color(pulse,pulse,pulse,bulbFrame[i].a);
+            float baseAlpha = bulbBase[i].a;
+            if (baseAlpha <= 0.0f) continue;
+            float row = float(i/maskWidth)/float(maskHeight);
+            // A little lateral slant echoes the original 620cb0a stripe shape.
+            float column = float(i%maskWidth)/float(maskWidth);
+            float position = row + .08f * (column - .5f);
+            float distance = position - sweep;
+            // Soft light front followed by a rapid falloff, not a whole-ball flash.
+            float crest = std::exp(-45.0f * distance * distance);
+            float strength = .10f + .90f * crest;
+            bulbFrame[i] = Color(1,1,1,baseAlpha * strength);
         }
         resultsMask->SetPixels(bulbFrame,0);
         resultsMask->Apply(false,false);
