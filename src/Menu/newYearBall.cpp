@@ -83,12 +83,12 @@ namespace NewYears::ball {
         if (resultsLight || !root) return;
         auto* baseRenderer = root->GetComponent<MeshRenderer*>();
         if (!baseRenderer) return;
-        auto* baseMaterial = baseRenderer->get_sharedMaterial();
+        auto baseMaterial = baseRenderer->get_sharedMaterial();
         if (!baseMaterial) return;
-        auto* texture = baseMaterial->GetTexture(StringW("_MainTex"));
-        auto* shader = Shader::Find("Sprites/Default");
+        auto texture = baseMaterial->GetTexture(StringW("_MainTex"));
+        auto shader = Shader::Find("Sprites/Default");
         if (!texture || !shader) return;
-        auto* quad = GameObject::CreatePrimitive(PrimitiveType::Quad);
+        auto quad = GameObject::CreatePrimitive(PrimitiveType::Quad);
         if (!quad) return;
         quad->SetActive(false);
         quad->name = "NewYearsResultsBallLight";
@@ -96,7 +96,7 @@ namespace NewYears::ball {
         if (collider) { collider->set_enabled(false); GameObject::Destroy(collider); }
         auto* renderer = quad->GetComponent<MeshRenderer*>();
         if (!renderer) { GameObject::Destroy(quad); return; }
-        auto* material = renderer->get_material();
+        auto material = renderer->get_material();
         if (!material) { GameObject::Destroy(quad); return; }
         const auto p = root->transform->position;
         quad->transform->position = Vector3(p.x, p.y, p.z - 0.025f);
