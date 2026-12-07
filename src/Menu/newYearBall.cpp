@@ -31,7 +31,6 @@ namespace NewYears::ball {
     static SafePtrUnity<GameObject> resultsLight;
     static SafePtrUnity<Material> resultsMaterial;
     static SafePtrUnity<Texture2D> resultsMask;
-    static float pulseStart = 0;
     static float nextFrame = 0;
     static ArrayW<Color> bulbFrame;
     static int maskWidth = 0, maskHeight = 0;
@@ -118,8 +117,8 @@ namespace NewYears::ball {
             auto c = pixels[i];
             float lo = std::min(c.r,std::min(c.g,c.b));
             float hi = std::max(c.r,std::max(c.g,c.b));
-            bool bulb = c.a > .15f && lo > .40f && hi-lo < .30f;
-            pixels[i] = Color(1,1,1,bulb ? 1.0f : 0.0f);
+            bool bulb = lo > .48f && hi-lo < .24f;
+            pixels[i] = Color(1,1,1,bulb ? c.a : 0.0f);
             if (bulb) ++lit;
         }
         bulbFrame = pixels;
@@ -146,7 +145,6 @@ namespace NewYears::ball {
         material->set_renderQueue(3100);
         material->SetTexture(StringW("_MainTex"),resultsMask.ptr());
         material->SetColor(StringW("_Color"),Color(1,1,1,1));
-        pulseStart = Time::get_realtimeSinceStartup();
         nextFrame = 0;
         quad->AddComponent<NewYears::ResultsBallPulse*>();
         quad->SetActive(true);
@@ -155,17 +153,17 @@ namespace NewYears::ball {
 
     void TickResultsLight() {
         if (!root || !resultsLight || !resultsMask || !bulbFrame || maskWidth <= 0 || maskHeight <= 0) return;
-        float t = Time::get_realtimeSinceStartup() - pulseStart;
+        float t = Time::get_realtimeSinceStartup();
         if (t < nextFrame) return;
         nextFrame = t + .2f;
         for (int i=0; i<bulbFrame.size(); ++i) {
             if (bulbFrame[i].a <= 0) continue;
-            // Sweep horizontal bands vertically, reversing smoothly at each end.
-            float sweep = 0.5f - 0.5f*std::cos(t*3.14159265f);
-            float stripe = (float(i/maskWidth)/maskHeight - sweep)*10;
+            // Preserve the exact spatial wave and cadence from experiment 620cb0a.
+            float stripe = (float(i/maskWidth)/maskHeight + .35f*float(i%maskWidth)/maskWidth)*10 - t*1.2f;
             float phase = stripe - std::floor(stripe);
-            float wave = .5f - .5f*std::cos(phase*6.283185f);
-            bulbFrame[i] = Color(1,1,1,.12f + .88f*wave*wave);
+            float pulse = .65f + .35f*(.5f-.5f*std::cos(phase*6.283185f));
+            // Original six-color palette replaced by brilliant neutral white only.
+            bulbFrame[i] = Color(pulse,pulse,pulse,bulbFrame[i].a);
         }
         resultsMask->SetPixels(bulbFrame,0);
         resultsMask->Apply(false,false);
