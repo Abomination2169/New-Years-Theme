@@ -1,0 +1,33 @@
+name: Prune older standalone build artifacts
+on:
+  push:
+    branches: [maintenance/keep-three-standalone-artifacts-20261209]
+    paths: [.github/workflows/prune-older-standalone-artifacts.yml]
+permissions:
+  actions: write
+jobs:
+  prune:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify and remove approved artifact IDs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          remove_artifact() {
+            local id="$1" run="$2" name="$3"
+            local endpoint="repos/$GITHUB_REPOSITORY/actions/artifacts/$id"
+            local metadata
+            metadata=$(gh api "$endpoint")
+            jq -e --argjson id "$id" --argjson run "$run" --arg name "$name" \
+              '.id == $id and .workflow_run.id == $run and .name == $name' \
+              <<< "$metadata" >/dev/null
+            gh api --method DELETE "$endpoint"
+            echo "Removed artifact $id from run $run"
+          }
+          remove_artifact 16038003040 47771255906 'New-Years-QMOD'
+          remove_artifact 16037724256 47771236607 'New-Years-QMOD'
+          remove_artifact 16032541394 47757043837 'New-Years-QMOD'
+          remove_artifact 16031808252 47755222392 'New-Years-QMOD'
+          remove_artifact 16031681907 47754543029 'New-Years-QMOD'
+          remove_artifact 16031567301 47753783380 'New-Years-QMOD'
+          remove_artifact 14031201390 43413738607 'New-Years-QMOD'
