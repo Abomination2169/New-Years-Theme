@@ -1,0 +1,42 @@
+name: Remove approved older branch artifacts
+on:
+  push:
+    branches: [maintenance/prune-older-branch-artifacts-20261209]
+    paths: [.github/workflows/prune-older-branch-artifacts.yml]
+permissions:
+  actions: write
+jobs:
+  prune:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify and remove approved artifact IDs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          remove_artifact() {
+            local id="$1" run="$2" name="$3"
+            local endpoint="repos/$GITHUB_REPOSITORY/actions/artifacts/$id"
+            local metadata
+            metadata=$(gh api "$endpoint")
+            jq -e --argjson id "$id" --argjson run "$run" --arg name "$name" \
+              '.id == $id and .workflow_run.id == $run and .name == $name' \
+              <<< "$metadata" >/dev/null
+            gh api --method DELETE "$endpoint"
+            echo "Removed artifact $id from run $run"
+          }
+          remove_artifact 16032405897 47756282601 'New-Years-QMOD'
+          remove_artifact 16036899801 47769743593 'New-Years-QMOD'
+          remove_artifact 16038015500 47768994849 'New-Years-QMOD'
+          remove_artifact 16037255782 47767724335 'New-Years-QMOD'
+          remove_artifact 16036317023 47766907014 'New-Years-QMOD'
+          remove_artifact 16035973318 47766394513 'New-Years-QMOD'
+          remove_artifact 16035289673 47765855704 'New-Years-QMOD'
+          remove_artifact 16036141126 47765212576 'New-Years-QMOD'
+          remove_artifact 16035524044 47764624421 'New-Years-QMOD'
+          remove_artifact 16035850409 47763792622 'New-Years-QMOD'
+          remove_artifact 16030393991 47753529948 'New-Years-QMOD'
+          remove_artifact 16030642587 47752982327 'New-Years-QMOD'
+          remove_artifact 16029838696 47751459349 'New-Years-QMOD'
+          remove_artifact 16028874332 47748788267 'New-Years-QMOD'
+          remove_artifact 16028705517 47746573659 'New-Years-QMOD'
+          remove_artifact 16026724278 47744721189 'New-Years-QMOD'
